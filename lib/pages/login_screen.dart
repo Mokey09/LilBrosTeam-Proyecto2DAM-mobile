@@ -53,82 +53,108 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+
     return Scaffold(
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: MediaQuery.of(context).size.height -
-                MediaQuery.of(context).padding.vertical -
-                48,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.account_circle,
-                size: 150,
-                color: Color.fromARGB(221, 26, 26, 26),
-              ),
-              const Text(
-                "Iniciar sesión",
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 24),
-              TextField(
-                controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                cursorColor: Colors.indigoAccent,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.email),
-                  labelText: 'Email',
-                  floatingLabelStyle: TextStyle(color: Colors.indigoAccent),
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.indigoAccent),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              PasswordField(
-                controller: _passwordController,
-                onSubmitted: (_) => _login(),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ],
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.indigoAccent,
-                  ),
-                  onPressed: _loading ? null : _login,
-                  child: _loading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Entrar',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            // En tablets / pantallas anchas el formulario no se estira
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: AutofillGroup(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Antes: icono gris casi negro, invisible en modo oscuro.
+                    // Ahora: el logotipo del centro, que se ve en los dos temas.
+                    Center(
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/logo_centro.png',
+                          width: 120,
+                          height: 120,
+                          fit: BoxFit.cover,
+                          semanticLabel: 'Logotipo del IES Marcos Zaragoza',
                         ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Iniciar sesión',
+                      textAlign: TextAlign.center,
+                      style: textTheme.headlineMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Accede con tu cuenta del centro',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 28),
+                    TextField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.email],
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.email_outlined),
+                        labelText: 'Email',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    PasswordField(
+                      controller: _passwordController,
+                      onSubmitted: (_) => _login(),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      // liveRegion: el lector de pantalla anuncia el error
+                      // en cuanto aparece. Icono + texto: no depende solo del
+                      // color rojo.
+                      Semantics(
+                        liveRegion: true,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.error_outline, size: 20, color: cs.error),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                style: textTheme.bodyMedium
+                                    ?.copyWith(color: cs.error),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 32),
+                    FilledButton(
+                      // Sin deshabilitar mientras carga: _login() ya ignora los
+                      // toques repetidos y así el spinner blanco no queda sobre gris.
+                      onPressed: _login,
+                      child: _loading
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('Entrar'),
+                    ),
+                  ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),

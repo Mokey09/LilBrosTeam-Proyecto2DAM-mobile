@@ -1,8 +1,10 @@
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
-import 'package:synkra_app/pages/solicitud_screen.dart';
+import 'package:intl/intl.dart';
 import 'package:synkra_app/services/api_client.dart';
+import 'package:synkra_app/theme/app_theme.dart';
+import 'package:synkra_app/theme/calendar_style.dart';
 import 'package:synkra_app/widget/nav_bar.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '/utils/utils.dart';
@@ -141,25 +143,53 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  // Recibe Bloqueo.tipo tal cual llega de la API (ej. "FESTIVO_NACIONAL")
+  // Recibe Bloqueo.tipo tal cual llega de la API (ej. "FESTIVO_NACIONAL").
+  // Mismos tonos de siempre (ámbar, verde, rojo, morado, rosa, gris), pero los
+  // verdes, rojos, rosas y grises son un punto más profundos para que el número
+  // en blanco se lea bien (antes: 2,7:1 a 3,7:1; ahora más de 5:1).
   Color _colorBasedType(String? tipo) {
     switch (tipo?.toUpperCase()) {
       case "FESTIVO_NACIONAL":
       case "FESTIVO_AUTONOMICO":
       case "FESTIVO_LOCAL":
-        return Colors.amber;
+        return AppColors.accent;
       case "VACACIONES":
-        return Colors.green;
+        return const Color(0xFF2E7D32);
       case "DIA_NO_LECTIVO":
-        return Colors.red;
+        return const Color(0xFFC62828);
       case "EVALUACION":
       case "PERIODO_EXAMENES":
         return Colors.deepPurple;
       case "OTRO":
-        return Colors.pinkAccent;
+        return const Color(0xFFC2185B);
       default:
-        return Colors.grey;
+        return const Color(0xFF616161);
     }
+  }
+
+  // Etiqueta de la leyenda para cada grupo de color. Los tres festivos
+  // comparten color, así que comparten etiqueta.
+  String _etiquetaTipo(String tipo) {
+    switch (tipo.toUpperCase()) {
+      case "FESTIVO_NACIONAL":
+      case "FESTIVO_AUTONOMICO":
+      case "FESTIVO_LOCAL":
+        return 'Festivo';
+      case "EVALUACION":
+      case "PERIODO_EXAMENES":
+        return 'Evaluación / exámenes';
+      default:
+        final t = tipo.replaceAll('_', ' ').toLowerCase();
+        return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
+    }
+  }
+
+  // Blanco o casi negro, el que más contraste dé sobre [fondo].
+  Color _textoSobre(Color fondo) {
+    final l = fondo.computeLuminance();
+    final conBlanco = 1.05 / (l + 0.05);
+    final conNegro = (l + 0.05) / 0.05;
+    return conBlanco >= conNegro ? Colors.white : AppColors.onAccent;
   }
 
   Color _colorForDay(DateTime day) => _colorBasedType(_tipoPorDia[day]);
@@ -202,14 +232,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     const r = Radius.circular(100);
 
+    final cs = Theme.of(context).colorScheme;
     Color color = _colorForDay(day);
+    Color textoColor = _textoSobre(color);
     if (selected) {
       // El día seleccionado se ve más oscuro para distinguirlo dentro de la barra
-      color = HSLColor.fromColor(color).withLightness(0.35).toColor();
+      color = HSLColor.fromColor(color).withLightness(0.25).toColor();
+      textoColor = _textoSobre(color);
     }
     if (outside) {
-      // Días del mes anterior/siguiente: mismo color pero más suave
-      color = color.withAlpha(110);
+      // Días del mes anterior/siguiente: mismo color pero más suave, con el
+      // número en el color normal del texto para que se siga leyendo
+      color = color.withAlpha(70);
+      textoColor = cs.onSurface;
     }
 
     return Container(
@@ -229,18 +264,69 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
       child: Text(
         '${day.day}',
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          fontSize: 16,
+          color: textoColor,
           fontWeight: FontWeight.bold,
         ),
       ),
     );
   }
 
+  // Cabecera de la lista: "Viernes 4 de diciembre" / "Rango seleccionado"
+  String _tituloLista() {
+    final dia = _selectedDay;
+    if (dia == null) return 'Rango seleccionado';
+    final texto = DateFormat("EEEE d 'de' MMMM", 'es_ES').format(dia);
+    return texto[0].toUpperCase() + texto.substring(1);
+  }
+
+  // Leyenda: qué significa cada color (antes no había y había que adivinarlo)
+  Widget _leyenda() {
+    final cs = Theme.of(context).colorScheme;
+    final porEtiqueta = <String, Color>{};
+    for (final tipo in _tipoPorDia.values) {
+      porEtiqueta.putIfAbsent(_etiquetaTipo(tipo), () => _colorBasedType(tipo));
+    }
+    if (porEtiqueta.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 6,
+        children: [
+          for (final e in porEtiqueta.entries)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 14,
+                  height: 14,
+                  decoration: BoxDecoration(
+                    color: e.value,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  e.key,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.copyWith(color: cs.onSurface),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Determina si es un tema oscuro, sirve para cambiar el color del borde de las cajitas, dias bloqueados, etc
-    final bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -285,21 +371,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
             rangeSelectionMode: _rangeSelectionMode,
             eventLoader: _getEventsForDay,
             startingDayOfWeek: StartingDayOfWeek.monday,
-            // Permite cambiar el color de la cabecera, en este caso es para el boton de '2 semanas', 'semana', 'mes', etc
-            headerStyle: HeaderStyle(
-              formatButtonVisible: true,
-              formatButtonDecoration: BoxDecoration(
-                border: Border.all(
-                  color: isDarkMode ? Colors.white : Colors.black,
-                ),
-                borderRadius: BorderRadius.circular(12.0),
-              ),
-            ),
-            calendarStyle: const CalendarStyle(
-              markersMaxCount: 0,
-              canMarkersOverflow: false,
-              outsideDaysVisible: true,
-            ),
+            // Estilos compartidos (lib/theme/calendar_style.dart)
+            daysOfWeekHeight: 28,
+            headerStyle: CalendarStyles.header(context),
+            daysOfWeekStyle: CalendarStyles.daysOfWeek(context),
+            calendarStyle: CalendarStyles.days(context),
             calendarBuilders: CalendarBuilders(
               // Día normal
               defaultBuilder: (context, day, focusedDay) =>
@@ -328,28 +404,43 @@ class _CalendarScreenState extends State<CalendarScreen> {
               _focusedDay = focusedDay;
             },
           ),
-          const SizedBox(height: 24.0),
+          _leyenda(),
+          const SizedBox(height: 12.0),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(_tituloLista(), style: textTheme.titleMedium),
+            ),
+          ),
+          const SizedBox(height: 4.0),
           Expanded(
             child: ValueListenableBuilder<List<Event>>(
               valueListenable: _selectedEvents,
               builder: (context, value, _) {
+                if (value.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'No hay eventos este día',
+                      style: textTheme.bodyLarge
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  );
+                }
                 return ListView.builder(
                   itemCount: value.length,
                   itemBuilder: (context, index) {
-                    return Container(
+                    return Card(
                       margin: const EdgeInsets.symmetric(
-                        horizontal: 12.0,
+                        horizontal: 16.0,
                         vertical: 4.0,
                       ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: isDarkMode ? Colors.white : Colors.black,
-                        ),
-                        borderRadius: BorderRadius.circular(12.0),
-                      ),
                       child: ListTile(
-                        onTap: () => print('${value[index]}'),
-                        title: Text('${value[index]}'),
+                        minVerticalPadding: 12,
+                        title: Text(
+                          '${value[index]}',
+                          style: textTheme.bodyLarge,
+                        ),
                       ),
                     );
                   },

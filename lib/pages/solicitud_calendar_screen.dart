@@ -1,8 +1,10 @@
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:synkra_app/pages/solicitud_screen.dart';
 import 'package:synkra_app/services/api_client.dart';
+import 'package:synkra_app/theme/calendar_style.dart';
 import 'package:synkra_app/widget/nav_bar.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '/utils/utils.dart';
@@ -127,10 +129,18 @@ class _SolicitudCalendarScreenState extends State<SolicitudCalendarScreen> {
     }
   }
 
+  // Cabecera de la lista: "Viernes 4 de diciembre" / "Rango seleccionado"
+  String _tituloLista() {
+    final dia = _selectedDay;
+    if (dia == null) return 'Rango seleccionado';
+    final texto = DateFormat("EEEE d 'de' MMMM", 'es_ES').format(dia);
+    return texto[0].toUpperCase() + texto.substring(1);
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Determina si es un tema oscuro, sirve para cambiar el color del borde de las cajitas, dias bloqueados, etc
-    final bool isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(
@@ -144,14 +154,14 @@ class _SolicitudCalendarScreenState extends State<SolicitudCalendarScreen> {
           IconButton(
             tooltip: 'Nueva solicitud',
             icon: const Icon(Icons.add),
-                              onPressed: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (BuildContext context) {
-                                    return const SolicitudScreen();
-                                  },
-                                );
-                              },
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (BuildContext context) {
+                  return const SolicitudScreen();
+                },
+              );
+            },
           ),
         ],
         // TODO considerar si poner al lado del titulo los dias restantes que se pueden solicitar
@@ -188,28 +198,14 @@ class _SolicitudCalendarScreenState extends State<SolicitudCalendarScreen> {
             rangeSelectionMode: _rangeSelectionMode,
             eventLoader: _getEventsForDay,
             startingDayOfWeek: StartingDayOfWeek.monday,
-            // Permite cambiar el color de la cabecera, en este caso es para el boton de '2 semanas', 'semana', 'mes', etc
-            headerStyle: HeaderStyle(
-              formatButtonVisible: true,
-              formatButtonDecoration: BoxDecoration(
-                border: Border.all(
-                  color: isDarkMode ? Colors.white : Colors.black,
-                ),
-                borderRadius: BorderRadius.circular(12.0),
-              )
-            ),
-            calendarStyle: CalendarStyle(
+            // Estilos compartidos (lib/theme/calendar_style.dart)
+            daysOfWeekHeight: 28,
+            headerStyle: CalendarStyles.header(context),
+            daysOfWeekStyle: CalendarStyles.daysOfWeek(context),
+            calendarStyle: CalendarStyles.days(
+              context,
               markersMaxCount: 1,
-              canMarkersOverflow: false,
               outsideDaysVisible: false,
-              // Color de las bolitas
-              markerDecoration: BoxDecoration(
-              color: Colors.amber,
-              shape: BoxShape.circle,
-              ),
-              disabledTextStyle: TextStyle(
-                color: isDarkMode ? Colors.white38 : Colors.black38,
-              )
             ),
             onDaySelected: _onDaySelected,
             onRangeSelected: _onRangeSelected,
@@ -229,28 +225,42 @@ class _SolicitudCalendarScreenState extends State<SolicitudCalendarScreen> {
               return day.weekday != DateTime.saturday && day.weekday != DateTime.sunday;
             },
           ),
-          const SizedBox(height: 24.0),
+          const SizedBox(height: 12.0),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(_tituloLista(), style: textTheme.titleMedium),
+            ),
+          ),
+          const SizedBox(height: 4.0),
           Expanded(
             child: ValueListenableBuilder<List<Event>>(
-              valueListenable: _selectedEvents, 
+              valueListenable: _selectedEvents,
               builder: (context, value, _) {
+                if (value.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'No hay solicitudes ni eventos este día',
+                      style: textTheme.bodyLarge
+                          ?.copyWith(color: cs.onSurfaceVariant),
+                    ),
+                  );
+                }
                 return ListView.builder(
                   itemCount: value.length,
                   itemBuilder: (context, index) {
-                    return Container(
+                    return Card(
                       margin: const EdgeInsets.symmetric(
-                        horizontal: 12.0,
+                        horizontal: 16.0,
                         vertical: 4.0,
                       ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: isDarkMode ? Colors.white : Colors.black,
-                        ),
-                        borderRadius: BorderRadius.circular(12.0),
-                      ),
                       child: ListTile(
-                        onTap: () => print('${value[index]}'),
-                        title: Text('${value[index]}'),
+                        minVerticalPadding: 12,
+                        title: Text(
+                          '${value[index]}',
+                          style: textTheme.bodyLarge,
+                        ),
                       ),
                     );
                   },
@@ -260,7 +270,7 @@ class _SolicitudCalendarScreenState extends State<SolicitudCalendarScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: NavBar(currentIndex: 1,),
+      bottomNavigationBar: const NavBar(currentIndex: 1),
     );
   }
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:synkra_app/pages/solicitud_calendar_screen.dart';
 import 'package:synkra_app/services/auth_service.dart';
+import 'package:synkra_app/theme/app_theme.dart';
 import 'package:synkra_app/widget/nav_bar.dart';
 import 'calendar_screen.dart';
-import 'login_screen.dart';
 import 'school_info_screen.dart';
 import 'user_screen.dart';
 
@@ -16,12 +16,6 @@ class HomeScreen extends StatelessWidget {
 
   final String? userName;
   final String? profileImageUrl;
-
-  // Colores del diseño. Si ya los tienes en el ThemeData, cámbialos por
-  // Theme.of(context).colorScheme.
-  static const _blue = Color(0xFF4F6BFF);
-  static const _amber = Color(0xFFFFC107);
-  static const _lavender = Color(0xFFDDE2FF);
 
   void _openProfile(BuildContext context) {
     // TODO: navegar a la pantalla de perfil
@@ -64,6 +58,43 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final oscuro = Theme.of(context).brightness == Brightness.dark;
+
+    final nombre = (userName ?? AuthService.instance.profesor?.nombre ?? '').trim();
+
+    final botones = <Widget>[
+      _HomeButton(
+        icon: Icons.edit_calendar,
+        label: 'Solicitar día moscoso',
+        background: AppColors.brand,
+        foreground: Colors.white,
+        onTap: () => _requestDay(context),
+      ),
+      _HomeButton(
+        icon: Icons.history,
+        label: 'Historial de días moscosos',
+        background: AppColors.accent,
+        foreground: AppColors.onAccent,
+        onTap: () => _openHistory(context),
+      ),
+      _HomeButton(
+        icon: Icons.location_city,
+        label: 'Datos del centro',
+        // Antes era blanco fijo (un bloque blanco en modo oscuro)
+        background: oscuro ? const Color(0xFF1F1F1F) : Colors.white,
+        foreground: cs.onSurface,
+        outlined: true,
+        onTap: () => _openSchoolInfo(context),
+      ),
+      _HomeButton(
+        icon: Icons.calendar_month,
+        label: 'Calendario escolar',
+        background: AppColors.lavender,
+        foreground: AppColors.onAccent,
+        onTap: () => _openCalendar(context),
+      ),
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -72,8 +103,10 @@ class HomeScreen extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         titleSpacing: 20,
         title: Text(
-          'Hola, ${userName ?? AuthService.instance.profesor?.nombre ?? ''}',
-          style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w500),
+          nombre.isEmpty ? 'Hola' : 'Hola, $nombre',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
         ),
         actions: [
           Padding(
@@ -81,6 +114,7 @@ class HomeScreen extends StatelessWidget {
             child: Semantics(
               button: true,
               label: 'Ir al perfil',
+              excludeSemantics: true,
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => _openProfile(context),
@@ -88,16 +122,17 @@ class HomeScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(2),
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: _blue,
+                    color: AppColors.brand,
                   ),
                   child: CircleAvatar(
                     radius: 24,
-                    backgroundColor: _lavender,
+                    backgroundColor: AppColors.lavender,
                     backgroundImage: profileImageUrl != null
                         ? NetworkImage(profileImageUrl!)
                         : null,
                     child: profileImageUrl == null
-                        ? const Icon(Icons.person, color: _blue, size: 28)
+                        ? const Icon(Icons.person,
+                            color: AppColors.brandTextLight, size: 28)
                         : null,
                   ),
                 ),
@@ -106,64 +141,48 @@ class HomeScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-        child: Column(
-          children: [
-            Expanded(
-              child: Row(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          // Con letra muy grande (accesibilidad) los 4 botones ya no caben en
+          // pantalla: se les da una altura mínima y la pantalla pasa a hacer
+          // scroll, en vez de cortar el texto.
+          final escala = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+          final altoMin = 170.0 * escala;
+          const hueco = 14.0;
+          final caben = constraints.maxHeight - 28 >= altoMin * 2 + hueco;
+
+          Widget fila(Widget a, Widget b) => Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: _HomeButton(
-                      icon: Icons.edit_calendar,
-                      label: 'Solicitar día moscoso',
-                      background: _blue,
-                      foreground: Colors.white,
-                      onTap: () => _requestDay(context),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _HomeButton(
-                      icon: Icons.history,
-                      label: 'Historial de días moscosos',
-                      background: _amber,
-                      foreground: Colors.black87,
-                      onTap: () => _openHistory(context),
-                    ),
-                  ),
+                  Expanded(child: a),
+                  const SizedBox(width: hueco),
+                  Expanded(child: b),
+                ],
+              );
+
+          if (caben) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: Column(
+                children: [
+                  Expanded(child: fila(botones[0], botones[1])),
+                  const SizedBox(height: hueco),
+                  Expanded(child: fila(botones[2], botones[3])),
                 ],
               ),
+            );
+          }
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            child: Column(
+              children: [
+                SizedBox(height: altoMin, child: fila(botones[0], botones[1])),
+                const SizedBox(height: hueco),
+                SizedBox(height: altoMin, child: fila(botones[2], botones[3])),
+              ],
             ),
-            const SizedBox(height: 14),
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _HomeButton(
-                      icon: Icons.location_city,
-                      label: 'Datos del centro',
-                      background: Colors.white,
-                      foreground: Colors.black87,
-                      outlined: true,
-                      onTap: () => _openSchoolInfo(context),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _HomeButton(
-                      icon: Icons.calendar_month,
-                      label: 'Calendario escolar',
-                      background: _lavender,
-                      foreground: Colors.black87,
-                      onTap: () => _openCalendar(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
       bottomNavigationBar: const NavBar(currentIndex: 0),
     );
@@ -196,7 +215,7 @@ class _HomeButton extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: outlined
-            ? const BorderSide(color: Colors.black87, width: 1.5)
+            ? BorderSide(color: foreground, width: 1.5)
             : BorderSide.none,
       ),
       child: InkWell(
@@ -209,11 +228,13 @@ class _HomeButton extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, size: 44, color: foreground),
+              // Negrita: el texto blanco sobre el azul del centro cuenta como
+              // "texto grande" (22 sp en negrita) y cumple el contraste mínimo.
               Text(
                 label,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: foreground,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w700,
                     ),
               ),
             ],

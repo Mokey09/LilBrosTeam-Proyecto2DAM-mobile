@@ -27,6 +27,7 @@ class _PasswordDialogBox extends State<PasswordDialogBox> {
   }
 
   Future<void> _cambiar() async {
+    if (_loading) return;
     final actual = _actualController.text;
     final nueva = _nuevaController.text;
 
@@ -81,16 +82,18 @@ class _PasswordDialogBox extends State<PasswordDialogBox> {
     }
   }
 
-  InputDecoration _decoration(String hint, {bool toggle = false}) {
+  // Etiqueta fija (labelText) en vez de hintText: el hint desaparece al
+  // escribir y el usuario ya no sabe qué campo está rellenando.
+  InputDecoration _decoration(String label, {bool toggle = false}) {
     return InputDecoration(
-      focusedBorder: const UnderlineInputBorder(
-        borderSide: BorderSide(color: Colors.indigo),
-      ),
-      hintText: hint,
+      labelText: label,
       suffixIcon: toggle
           ? IconButton(
+              tooltip: _obscureText ? 'Mostrar contraseñas' : 'Ocultar contraseñas',
               icon: Icon(
-                _obscureText ? Icons.visibility : Icons.visibility_off,
+                _obscureText
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
               ),
               onPressed: () => setState(() => _obscureText = !_obscureText),
             )
@@ -100,15 +103,11 @@ class _PasswordDialogBox extends State<PasswordDialogBox> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20),
       title: const Text("Cambiar contraseña"),
-      contentPadding: const EdgeInsets.only(
-        left: 25,
-        right: 25,
-        top: 10,
-        bottom: 30,
-      ),
+      contentPadding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -116,46 +115,68 @@ class _PasswordDialogBox extends State<PasswordDialogBox> {
             TextField(
               controller: _actualController,
               obscureText: _obscureText,
-              cursorColor: Colors.indigoAccent,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.password],
               decoration: _decoration("Contraseña actual", toggle: true),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _nuevaController,
               obscureText: _obscureText,
-              cursorColor: Colors.indigoAccent,
-              decoration: _decoration("Nueva contraseña (mínimo 8 caracteres)"),
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.newPassword],
+              decoration: _decoration("Nueva contraseña").copyWith(
+                helperText: 'Mínimo 8 caracteres',
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             TextField(
               controller: _repetirController,
               obscureText: _obscureText,
-              cursorColor: Colors.indigoAccent,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.newPassword],
               decoration: _decoration("Repite la nueva contraseña"),
               onSubmitted: (_) => _cambiar(),
             ),
             if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              const SizedBox(height: 14),
+              // liveRegion: el lector de pantalla anuncia el error al aparecer
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.error_outline, size: 20, color: cs.error),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: TextStyle(color: cs.error, fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ],
         ),
       ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       actions: <Widget>[
         TextButton(
           onPressed: _loading ? null : () => Navigator.of(context).pop(),
           child: const Text("Cancelar"),
         ),
-        MaterialButton(
-          color: Colors.indigoAccent,
-          textColor: Colors.white,
-          onPressed: _loading ? null : _cambiar,
+        FilledButton(
+          // Sin deshabilitar mientras carga (así el spinner blanco no queda
+          // sobre gris); _cambiar() ya ignora los toques repetidos.
+          onPressed: _cambiar,
           child: _loading
               ? const SizedBox(
-                  height: 18,
-                  width: 18,
+                  height: 20,
+                  width: 20,
                   child: CircularProgressIndicator(
-                    strokeWidth: 2,
+                    strokeWidth: 2.5,
                     color: Colors.white,
                   ),
                 )

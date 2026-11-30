@@ -39,7 +39,7 @@ class _AuthGateState extends State<AuthGate> {
     return Scaffold(
       body: Center(
         child: _error == null
-            ? const CircularProgressIndicator(color: Colors.indigoAccent)
+            ? const CircularProgressIndicator()
             : Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
@@ -47,15 +47,17 @@ class _AuthGateState extends State<AuthGate> {
                   children: [
                     const Icon(Icons.cloud_off, size: 64),
                     const SizedBox(height: 16),
+                    Text(
+                      'No se pudo conectar con el servidor',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
                     Text(_error!, textAlign: TextAlign.center),
                     const SizedBox(height: 16),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.indigoAccent,
-                      ),
+                    FilledButton(
                       onPressed: _check,
-                      child: const Text('Reintentar',
-                          style: TextStyle(color: Colors.white)),
+                      child: const Text('Reintentar'),
                     ),
                     TextButton(
                       onPressed: () => Navigator.of(context)

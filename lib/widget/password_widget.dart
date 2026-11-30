@@ -19,29 +19,30 @@ class _PasswordFieldState extends State<PasswordField> {
 
   @override
   Widget build(BuildContext context) {
+    // El aspecto (borde, colores, etiqueta flotante) viene de AppTheme
     return TextField(
       controller: widget.controller,
       onSubmitted: widget.onSubmitted,
       obscureText: _obscureText,
-      cursorColor: Colors.indigoAccent,
+      keyboardType: TextInputType.visiblePassword,
+      textInputAction: TextInputAction.done,
+      autofillHints: const [AutofillHints.password],
       decoration: InputDecoration(
-        prefixIcon: Icon(Icons.lock),
-        labelText: 'Contraseña', 
-        floatingLabelStyle: TextStyle(
-          color: Colors.indigoAccent,
-        ),
-        focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: Colors.indigoAccent),
-        ),
+        prefixIcon: const Icon(Icons.lock_outline),
+        labelText: 'Contraseña',
         suffixIcon: IconButton(
-          icon: Icon(_obscureText ? Icons.visibility : Icons.visibility_off),
+          // Dice qué hará el botón, no solo el icono (lectores de pantalla)
+          tooltip: _obscureText ? 'Mostrar contraseña' : 'Ocultar contraseña',
+          icon: Icon(
+            _obscureText ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          ),
           onPressed: () {
             setState(() {
               _obscureText = !_obscureText;
             });
-          }
+          },
         ),
-      )
+      ),
     );
   }
 }

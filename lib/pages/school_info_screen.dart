@@ -55,15 +55,14 @@ class SchoolInfoScreen extends StatelessWidget {
             Text(
               _nombre,
               textAlign: TextAlign.center,
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+              style: textTheme.headlineSmall,
             ),
             const SizedBox(height: 4),
             Text(
               _tipo,
               textAlign: TextAlign.center,
-              style: textTheme.bodySmall,
+              style: textTheme.bodyMedium
+                  ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
             const _InfoField(label: 'Dirección', value: _direccion),
@@ -72,7 +71,7 @@ class SchoolInfoScreen extends StatelessWidget {
             const SizedBox(height: 16),
             const _InfoField(label: 'Correo electrónico', value: _correo),
             const SizedBox(height: 24),
-            Text('Horarios', style: textTheme.titleSmall),
+            Text('Horarios', style: textTheme.titleLarge),
             const SizedBox(height: 4),
             for (final h in _horarios) _HorarioRow(horario: h),
           ],
@@ -99,7 +98,7 @@ class _InfoField extends StatelessWidget {
         Text(label, style: textTheme.labelMedium),
         const SizedBox(height: 2),
         Text(value, style: textTheme.bodyLarge),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         const Divider(height: 1, thickness: 1),
       ],
     );
@@ -136,21 +135,21 @@ class _HorarioRow extends StatelessWidget {
                 flex: 3,
                 child: Text(
                   horario.nombre,
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  style: textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Expanded(
                 flex: 3,
-                child: Text(horario.dias, style: textTheme.bodyMedium),
+                child: Text(horario.dias, style: textTheme.bodyLarge),
               ),
               Expanded(
                 flex: 3,
                 child: Text(
                   horario.horas,
                   textAlign: TextAlign.end,
-                  style: textTheme.bodyMedium,
+                  style: textTheme.bodyLarge,
                 ),
               ),
             ],
