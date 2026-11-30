@@ -297,8 +297,9 @@ class _UserScreenState extends State<UserScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text("Horario semanal",
-                                style: textTheme.labelMedium),
-                            const SizedBox(height: 4),
+                                style: textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 8),
                             HorarioSemanal(sesiones: _sesiones),
                           ],
                         ),
