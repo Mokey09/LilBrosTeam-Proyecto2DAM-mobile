@@ -9,7 +9,9 @@ import 'package:synkra_app/models/sesion_horario.dart';
 /// - Si entre dos franjas hay un hueco de 15 min o más (p. ej. el recreo) se
 ///   dibuja una fila fina con la etiqueta "Recreo".
 /// - El día de hoy se resalta en la cabecera.
-/// - Pulsar una sesión abre una hoja con el detalle (día, horas y grupo).
+/// - En cada celda se muestra una abreviatura del nombre del grupo (p. ej.
+///   "FQ" para "Física y Química"); el nombre completo aparece en la leyenda
+///   y al pulsar la sesión.
 class HorarioSemanal extends StatelessWidget {
   const HorarioSemanal({super.key, required this.sesiones});
 
@@ -43,7 +45,11 @@ class HorarioSemanal extends StatelessWidget {
         decoration: _marco(cs),
         child: Column(
           children: [
-            Icon(Icons.event_busy_outlined, size: 36, color: cs.onSurfaceVariant),
+            Icon(
+              Icons.event_busy_outlined,
+              size: 36,
+              color: cs.onSurfaceVariant,
+            ),
             const SizedBox(height: 8),
             Text('Sin sesiones asignadas', style: textTheme.bodyLarge),
           ],
@@ -62,6 +68,15 @@ class HorarioSemanal extends StatelessWidget {
     final inicios = finPorInicio.keys.toList()..sort();
 
     final grupos = (sesiones.map((s) => s.codGrupo).toSet().toList())..sort();
+
+    // Código de grupo -> nombre completo (si la API no lo manda, se usa el código)
+    final nombres = {
+      for (final s in sesiones)
+        if (s.nombreGrupo != null && s.nombreGrupo!.isNotEmpty)
+          s.codGrupo: s.nombreGrupo!,
+    };
+    String etiqueta(String g) => nombres[g] ?? g;
+
     final oscuro = Theme.of(context).brightness == Brightness.dark;
     Color bgGrupo(String g) =>
         _paleta(oscuro)[grupos.indexOf(g) % _paleta(oscuro).length].$1;
@@ -78,39 +93,44 @@ class HorarioSemanal extends StatelessWidget {
       final inicio = inicios[i];
       final fin = finPorInicio[inicio];
 
-      filas.add(SizedBox(
-        height: altoFila,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: _anchoHoras,
-              child: _CeldaHora(inicio: inicio, fin: fin),
-            ),
-            for (final dia in _diasCorto.keys)
-              Expanded(
-                child: _CeldaSesion(
-                  sesiones: porCelda['$dia|$inicio'] ?? const [],
-                  dia: _diasLargo[dia]!,
-                  inicio: inicio,
-                  fin: fin,
-                  esHoy: dia == hoy,
-                  bg: bgGrupo,
-                  fg: fgGrupo,
-                ),
+      filas.add(
+        SizedBox(
+          height: altoFila,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: _anchoHoras,
+                child: _CeldaHora(inicio: inicio, fin: fin),
               ),
-          ],
+              for (final dia in _diasCorto.keys)
+                Expanded(
+                  child: _CeldaSesion(
+                    sesiones: porCelda['$dia|$inicio'] ?? const [],
+                    dia: _diasLargo[dia]!,
+                    inicio: inicio,
+                    fin: fin,
+                    esHoy: dia == hoy,
+                    bg: bgGrupo,
+                    fg: fgGrupo,
+                    etiqueta: etiqueta,
+                  ),
+                ),
+            ],
+          ),
         ),
-      ));
+      );
 
       // Hueco entre esta franja y la siguiente (recreo)
       if (fin != null && i + 1 < inicios.length) {
         final hueco = _minutos(inicios[i + 1]) - _minutos(fin);
         if (hueco >= 15) {
-          filas.add(_FilaRecreo(
-            alto: _altoRecreo * escala,
-            texto: 'Recreo · $fin – ${inicios[i + 1]}',
-          ));
+          filas.add(
+            _FilaRecreo(
+              alto: _altoRecreo * escala,
+              texto: 'Recreo · $fin – ${inicios[i + 1]}',
+            ),
+          );
         }
       }
     }
@@ -155,7 +175,7 @@ class HorarioSemanal extends StatelessWidget {
           '${grupos.length} ${grupos.length == 1 ? 'grupo' : 'grupos'}',
           style: textTheme.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
         ),
-        if (grupos.length > 1) ...[
+        if (grupos.isNotEmpty) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 12,
@@ -175,7 +195,12 @@ class HorarioSemanal extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(g, style: textTheme.bodyMedium),
+                    Flexible(
+                      child: Text(
+                        '${_abreviar(etiqueta(g))} · ${etiqueta(g)}',
+                        style: textTheme.bodyMedium,
+                      ),
+                    ),
                   ],
                 ),
             ],
@@ -196,8 +221,8 @@ class HorarioSemanal extends StatelessWidget {
     return int.parse(p[0]) * 60 + int.parse(p[1]);
   }
 
-  /// (fondo, texto) por grupo. Siempre se escribe el código del grupo en la
-  /// celda, así que el color es un apoyo y no la única forma de distinguirlos.
+  /// (fondo, texto) por grupo. Siempre se escribe el grupo en la celda, así
+  /// que el color es un apoyo y no la única forma de distinguirlos.
   static List<(Color, Color)> _paleta(bool oscuro) => oscuro
       ? const [
           (Color(0xFF2E3A8C), Color(0xFFDDE2FF)), // índigo
@@ -215,6 +240,29 @@ class HorarioSemanal extends StatelessWidget {
           (Color(0xFFE3D7FF), Color(0xFF3F1D8C)), // violeta
           (Color(0xFFD6EBFF), Color(0xFF0D3B66)), // cielo
         ];
+}
+
+/// Abrevia un nombre de grupo para que quepa en una celda:
+///   "Física y Química"                      -> "FQ"
+///   "Biología y Geología"                   -> "BG"
+///   "Educación Física"                      -> "EF"
+///   "Inglés"                                -> "Inglés"
+///   "Historia"                              -> "Hist."
+///   "Proyecto Intermodular de Desarrollo…"  -> "PIDA" (máx. 4 letras)
+String _abreviar(String nombre) {
+  const ignorar = {
+    'y', 'e', 'de', 'del', 'la', 'el', 'los', 'las', 'a', 'en', 'para', 'al',
+  };
+  final palabras = nombre
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty && !ignorar.contains(p.toLowerCase()))
+      .toList();
+  if (palabras.isEmpty) return nombre;
+  if (palabras.length == 1) {
+    final p = palabras.first;
+    return p.length <= 6 ? p : '${p.substring(0, 4)}.';
+  }
+  return palabras.take(4).map((p) => p[0].toUpperCase()).join();
 }
 
 class _CabeceraDia extends StatelessWidget {
@@ -307,6 +355,7 @@ class _CeldaSesion extends StatelessWidget {
     required this.esHoy,
     required this.bg,
     required this.fg,
+    required this.etiqueta,
   });
 
   final List<SesionHorario> sesiones;
@@ -316,6 +365,7 @@ class _CeldaSesion extends StatelessWidget {
   final bool esHoy;
   final Color Function(String grupo) bg;
   final Color Function(String grupo) fg;
+  final String Function(String grupo) etiqueta;
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +399,7 @@ class _CeldaSesion extends StatelessWidget {
       padding: const EdgeInsets.all(3),
       child: Semantics(
         button: true,
-        label: '$dia, $rango, grupo ${codigos.join(' y ')}',
+        label: '$dia, $rango, grupo ${codigos.map(etiqueta).join(' y ')}',
         excludeSemantics: true,
         child: Material(
           color: bg(principal),
@@ -363,7 +413,7 @@ class _CeldaSesion extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    codigos.join('\n'),
+                    codigos.map((c) => _abreviar(etiqueta(c))).join('\n'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 12,
@@ -394,9 +444,10 @@ class _CeldaSesion extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                codigos.join(' · '),
-                style:
-                    textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                codigos.map(etiqueta).join(' · '),
+                style: textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               Row(

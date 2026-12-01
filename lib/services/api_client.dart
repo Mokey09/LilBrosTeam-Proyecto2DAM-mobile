@@ -130,11 +130,11 @@ class ApiClient {
 
     // ---- Horario ----
 
-  /// GET /sesiones/profesor/{dni}. Sesiones del profesor (cualquier rol puede
+  /// GET /sesiones/profesor/{id}. Sesiones del profesor (cualquier rol puede
   /// leerlas, según SecurityConfig).
-  Future<List<SesionHorario>> sesionesProfesor(String dni) async {
+  Future<List<SesionHorario>> sesionesProfesor(String idProfesor) async {
     final json =
-        await _getAuth('/sesiones/profesor/${Uri.encodeComponent(dni)}')
+        await _getAuth('/sesiones/profesor/${Uri.encodeComponent(idProfesor)}')
             as List<dynamic>;
     return json
         .map((e) => SesionHorario.fromJson(e as Map<String, dynamic>))

@@ -38,19 +38,17 @@ class _UserScreenState extends State<UserScreen> {
       final profesor = await ApiClient.instance.me();
       AuthService.instance.profesor = profesor;
 
-      // El horario es secundario: si falla, el perfil se muestra igualmente
+            // El horario es secundario: si falla, el perfil se muestra igualmente
       var sesiones = _sesiones;
-      final dni = profesor.dni;
-      if (dni != null && dni.isNotEmpty) {
-        try {
-          sesiones = await ApiClient.instance.sesionesProfesor(dni);
-        } on UnauthorizedException {
-          rethrow; // lo recoge el catch de abajo y manda al login
-        } on ApiException catch (e) {
-          debugPrint('Horario: ${e.message} (${e.statusCode})');
-        }
+      try {
+        sesiones = await ApiClient.instance
+            .sesionesProfesor(profesor.id.toString());
+      } on UnauthorizedException {
+        rethrow; // lo recoge el catch de abajo y manda al login
+      } on ApiException catch (e) {
+        debugPrint('Horario: ${e.message} (${e.statusCode})');
       }
-
+      
       if (!mounted) return;
       setState(() {
         _profesor = profesor;
