@@ -4,20 +4,23 @@ class SesionHorario {
     required this.horaInicio,
     required this.codGrupo,
     this.horaFin,
+    this.nombreGrupo,
   });
 
-  final int diaSemana;      // 1 = lunes ... 5 = viernes
-  final String horaInicio;  // "08:30"
-  final String? horaFin;    // "09:25" (la API la envía, pero puede venir vacía)
+  final int diaSemana;
+  final String horaInicio;
+  final String? horaFin;
   final String codGrupo;
+  final String? nombreGrupo; 
 
   factory SesionHorario.fromJson(Map<String, dynamic> json) {
+    final grupo = json['grupoAlumnado'] as Map<String, dynamic>?;
     return SesionHorario(
       diaSemana: json['diaSemana'] as int,
-      // La API manda "08:30:00"; nos quedamos con "08:30"
       horaInicio: _hhmm(json['horaInicio'] as String),
       horaFin: json['horaFin'] == null ? null : _hhmm(json['horaFin'] as String),
       codGrupo: (json['codGrupo'] as String?) ?? '—',
+      nombreGrupo: grupo?['nombreGrupo'] as String?,
     );
   }
 
