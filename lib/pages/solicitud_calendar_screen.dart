@@ -223,10 +223,16 @@ class _SolicitudCalendarScreenState extends State<SolicitudCalendarScreen> {
             onPageChanged: (focusedDay) {
               _focusedDay = focusedDay;
             },
-            // TODO aqui se podria extraer un metodo y anadir el rango de dias cuando lo tengamos,
-            // de momento son solos los findes para probar
+            // TODO aqui se podria extraer un metodo
             enabledDayPredicate: (day) {
-              return day.weekday != DateTime.saturday && day.weekday != DateTime.sunday;
+              // Comprobar si es fin de semana
+              final isWeekend = day.weekday == DateTime.saturday || day.weekday == DateTime.sunday;
+              if (isWeekend) return false;
+
+              // Dias bloqueados de la API
+              final hasEvents = _getEventsForDay(day).isNotEmpty;
+
+              return !hasEvents;
             },
           ),
           const SizedBox(height: 24.0),
