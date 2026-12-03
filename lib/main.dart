@@ -33,7 +33,7 @@ class MyApp extends StatelessWidget {
       valueListenable: themeNotifier,
       builder: (context, currentThemeMode, child) {
         return MaterialApp(
-              // Colores y estilos del centro: ver lib/theme/app_theme.dart
+              // Colores y estilos del centro: ver lib/theme/app_theme.dart TODO que se mantenga en la sesion del usuario el tema elegido (oscuro/claro) y no solo el del sistema
               theme: AppTheme.light,
               darkTheme: AppTheme.dark,
               // En que tema actual se encuentra (oscuro/claro)
